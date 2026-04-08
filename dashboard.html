@@ -1,0 +1,1168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BrightPath – Analytics Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --ink: #0f1117;
+    --ink-muted: #5a5f72;
+    --ink-faint: #9399ad;
+    --surface: #ffffff;
+    --surface2: #f4f5f8;
+    --surface3: #eceef4;
+    --accent: #2563eb;
+    --accent-light: #dbeafe;
+    --accent2: #7c3aed;
+    --gold: #d97706;
+    --success: #059669;
+    --success-light: #d1fae5;
+    --danger: #dc2626;
+    --danger-light: #fee2e2;
+    --warn: #d97706;
+    --warn-light: #fef3c7;
+    --border: rgba(0,0,0,0.07);
+    --sidebar-w: 240px;
+    --header-h: 64px;
+  }
+
+  html, body {
+    height: 100%;
+    font-family: 'DM Sans', sans-serif;
+    background: var(--surface2);
+    color: var(--ink);
+    overflow: hidden;
+  }
+
+  /* ── LAYOUT ── */
+  .app { display: flex; height: 100vh; }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    width: var(--sidebar-w);
+    background: #0f1117;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    padding: 0;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .sidebar::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 20% 40%, rgba(37,99,235,0.12) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .sidebar-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 20px 20px 0;
+    margin-bottom: 28px;
+  }
+
+  .brand-icon {
+    width: 34px;
+    height: 34px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .brand-icon svg { width: 17px; height: 17px; fill: none; stroke: white; stroke-width: 2; }
+  .brand-name { font-family: 'Playfair Display', serif; font-size: 18px; color: white; }
+
+  .nav-section {
+    padding: 0 12px;
+    margin-bottom: 4px;
+  }
+
+  .nav-label {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: rgba(255,255,255,0.3);
+    padding: 0 8px;
+    margin-bottom: 6px;
+    margin-top: 12px;
+    display: block;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.15s;
+    color: rgba(255,255,255,0.5);
+    font-size: 13.5px;
+    font-weight: 400;
+    text-decoration: none;
+    margin-bottom: 2px;
+  }
+
+  .nav-item svg { width: 16px; height: 16px; flex-shrink: 0; }
+  .nav-item:hover { background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.8); }
+  .nav-item.active { background: rgba(37,99,235,0.2); color: white; font-weight: 500; }
+  .nav-item.active svg { color: #60a5fa; }
+
+  .nav-badge {
+    margin-left: auto;
+    font-size: 10px;
+    background: var(--accent);
+    color: white;
+    border-radius: 100px;
+    padding: 1px 7px;
+    font-weight: 600;
+  }
+
+  .sidebar-footer {
+    margin-top: auto;
+    padding: 16px 20px;
+    border-top: 1px solid rgba(255,255,255,0.07);
+  }
+
+  .user-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .user-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 600;
+    color: white;
+    flex-shrink: 0;
+  }
+
+  .user-info { flex: 1; min-width: 0; }
+  .user-name { font-size: 13px; color: white; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .user-role { font-size: 11px; color: rgba(255,255,255,0.35); }
+
+  .logout-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: rgba(255,255,255,0.3);
+    padding: 4px;
+    display: flex;
+    align-items: center;
+  }
+  .logout-btn:hover { color: rgba(255,255,255,0.7); }
+  .logout-btn svg { width: 15px; height: 15px; }
+
+  /* ── MAIN ── */
+  .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+
+  /* ── HEADER ── */
+  .header {
+    height: var(--header-h);
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 28px;
+    gap: 16px;
+    flex-shrink: 0;
+  }
+
+  .header-title {
+    flex: 1;
+  }
+
+  .page-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 20px;
+    color: var(--ink);
+    font-weight: 500;
+  }
+
+  .page-sub {
+    font-size: 12px;
+    color: var(--ink-faint);
+    margin-top: 1px;
+  }
+
+  .header-actions { display: flex; align-items: center; gap: 12px; }
+
+  .filter-select {
+    height: 34px;
+    padding: 0 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    color: var(--ink);
+    background: var(--surface);
+    outline: none;
+    cursor: pointer;
+  }
+
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: var(--ink-muted);
+    transition: background 0.15s;
+  }
+  .icon-btn:hover { background: var(--surface2); }
+  .icon-btn svg { width: 16px; height: 16px; }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--success);
+    box-shadow: 0 0 0 2px var(--success-light);
+  }
+
+  /* ── CONTENT ── */
+  .content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px 28px;
+  }
+
+  /* ── TABS ── */
+  .tab-row {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 24px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tab {
+    padding: 8px 18px 10px;
+    font-size: 13.5px;
+    color: var(--ink-muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: color 0.15s;
+    font-weight: 400;
+  }
+
+  .tab:hover { color: var(--ink); }
+
+  .tab.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+    font-weight: 500;
+  }
+
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  /* ── METRIC CARDS ── */
+  .metric-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .metric-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .metric-card::before {
+    content: '';
+    position: absolute;
+    right: -10px;
+    top: -10px;
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background: var(--dot-color, rgba(37,99,235,0.06));
+  }
+
+  .metric-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 14px;
+    background: var(--icon-bg, var(--accent-light));
+  }
+  .metric-icon svg { width: 16px; height: 16px; }
+
+  .metric-val {
+    font-size: 28px;
+    font-weight: 600;
+    color: var(--ink);
+    font-family: 'Playfair Display', serif;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+
+  .metric-label {
+    font-size: 12px;
+    color: var(--ink-muted);
+    font-weight: 400;
+  }
+
+  .metric-change {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 2px 7px;
+    border-radius: 100px;
+    margin-top: 6px;
+  }
+
+  .metric-change.up { background: var(--success-light); color: var(--success); }
+  .metric-change.down { background: var(--danger-light); color: var(--danger); }
+  .metric-change.neutral { background: var(--surface3); color: var(--ink-muted); }
+
+  /* ── CHARTS GRID ── */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  .charts-grid-3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+
+  .chart-card.full { grid-column: 1 / -1; }
+  .chart-card.span2 { grid-column: span 2; }
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+
+  .card-title {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+
+  .card-sub {
+    font-size: 11px;
+    color: var(--ink-faint);
+    margin-top: 1px;
+  }
+
+  .card-badge {
+    font-size: 11px;
+    padding: 3px 10px;
+    border-radius: 100px;
+    background: var(--surface2);
+    color: var(--ink-muted);
+    font-weight: 500;
+  }
+
+  .chart-wrap {
+    position: relative;
+  }
+
+  /* ── TABLE ── */
+  .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .data-table th { padding: 9px 12px; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--ink-faint); font-weight: 600; border-bottom: 1px solid var(--border); }
+  .data-table td { padding: 11px 12px; border-bottom: 1px solid var(--border); color: var(--ink); }
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr:hover td { background: var(--surface2); }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 2px 9px;
+    border-radius: 100px;
+  }
+
+  .badge.pass { background: var(--success-light); color: var(--success); }
+  .badge.fail { background: var(--danger-light); color: var(--danger); }
+  .badge.placed { background: #dbeafe; color: #1d4ed8; }
+  .badge.notplaced { background: var(--surface3); color: var(--ink-muted); }
+  .badge.scholar { background: #fef3c7; color: #92400e; }
+
+  /* ── COGNOS PANEL ── */
+  .cognos-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 16px;
+  }
+
+  .cognos-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .cognos-logo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .cognos-logo-icon {
+    width: 28px;
+    height: 28px;
+    background: #052FAD;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .cognos-logo-icon svg { width: 16px; height: 16px; }
+
+  .cognos-tag {
+    font-size: 11px;
+    color: var(--ink-faint);
+    margin-left: 4px;
+    font-weight: 400;
+  }
+
+  .cognos-iframe-wrap {
+    width: 100%;
+    background: var(--surface2);
+    position: relative;
+  }
+
+  .cognos-iframe-wrap iframe {
+    width: 100%;
+    min-height: 480px;
+    border: none;
+    display: block;
+  }
+
+  .cognos-placeholder {
+    min-height: 480px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    color: var(--ink-faint);
+    font-size: 13px;
+  }
+
+  .cognos-placeholder svg { width: 48px; height: 48px; opacity: 0.3; }
+
+  /* ── LEGEND ── */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 12px;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--ink-muted);
+  }
+
+  .legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  /* SCROLLBAR */
+  .content::-webkit-scrollbar { width: 5px; }
+  .content::-webkit-scrollbar-track { background: transparent; }
+  .content::-webkit-scrollbar-thumb { background: var(--surface3); border-radius: 10px; }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+      </div>
+      <span class="brand-name">BrightPath</span>
+    </div>
+
+    <div class="nav-section">
+      <span class="nav-label">Main</span>
+
+      <a class="nav-item active" onclick="showTab('overview')">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="7" height="7" rx="1.5"/><rect x="11" y="2" width="7" height="7" rx="1.5"/><rect x="2" y="11" width="7" height="7" rx="1.5"/><rect x="11" y="11" width="7" height="7" rx="1.5"/></svg>
+        Overview
+      </a>
+
+      <a class="nav-item" onclick="showTab('students')">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M13 7a3 3 0 11-6 0 3 3 0 016 0z"/><path d="M2.5 17c0-3.314 3.358-6 7.5-6s7.5 2.686 7.5 6"/></svg>
+        Students
+        <span class="nav-badge">200</span>
+      </a>
+
+      <a class="nav-item" onclick="showTab('performance')">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 13.5L7 9l4 3 5-6"/><path d="M14 6h4v4"/></svg>
+        Performance
+      </a>
+
+      <a class="nav-item" onclick="showTab('placement')">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 7h12M4 10h8M4 13h4"/><rect x="2" y="3" width="16" height="14" rx="2"/></svg>
+        Placements
+      </a>
+
+      <a class="nav-item" onclick="showTab('cognos')">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="16" height="13" rx="2"/><path d="M7 17h6M10 14v3"/></svg>
+        IBM Cognos
+      </a>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="user-row">
+        <div class="user-avatar" id="userAvatar">A</div>
+        <div class="user-info">
+          <div class="user-name" id="userName">Admin User</div>
+          <div class="user-role">Administrator</div>
+        </div>
+        <button class="logout-btn" onclick="logout()" title="Logout">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M13 15l3-3-3-3M16 12H8M8 17H5a2 2 0 01-2-2V5a2 2 0 012-2h3"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <div class="main">
+
+    <!-- HEADER -->
+    <header class="header">
+      <div class="header-title">
+        <div class="page-title" id="pageTitle">Overview</div>
+        <div class="page-sub">BrightPath Education Analytics · Academic Year 2024</div>
+      </div>
+      <div class="header-actions">
+        <div class="status-dot" title="Live data"></div>
+        <select class="filter-select" id="deptFilter" onchange="filterDept(this.value)">
+          <option value="all">All Departments</option>
+          <option value="BBA">BBA</option>
+          <option value="Computer Science">Computer Science</option>
+          <option value="Electronics">Electronics</option>
+          <option value="MBA">MBA</option>
+          <option value="Civil">Civil</option>
+          <option value="Mechanical">Mechanical</option>
+          <option value="Arts">Arts</option>
+          <option value="Science">Science</option>
+        </select>
+        <button class="icon-btn" onclick="window.print()" title="Export">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M5 10V5a1 1 0 011-1h8a1 1 0 011 1v5M4 10h12a1 1 0 011 1v4a1 1 0 01-1 1H4a1 1 0 01-1-1v-4a1 1 0 011-1z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- CONTENT -->
+    <div class="content">
+
+      <!-- TAB: OVERVIEW -->
+      <div class="tab-pane active" id="pane-overview">
+
+        <div class="metric-grid">
+          <div class="metric-card" style="--dot-color:rgba(37,99,235,0.07)">
+            <div class="metric-icon" style="--icon-bg:#dbeafe">
+              <svg viewBox="0 0 20 20" fill="none" stroke="#2563eb" stroke-width="1.5"><path d="M13 7a3 3 0 11-6 0 3 3 0 016 0z"/><path d="M2.5 17c0-3.314 3.358-6 7.5-6s7.5 2.686 7.5 6"/></svg>
+            </div>
+            <div class="metric-val" id="m-students">200</div>
+            <div class="metric-label">Total Students</div>
+            <div class="metric-change neutral">8 Departments</div>
+          </div>
+
+          <div class="metric-card" style="--dot-color:rgba(5,150,105,0.07)">
+            <div class="metric-icon" style="--icon-bg:#d1fae5">
+              <svg viewBox="0 0 20 20" fill="none" stroke="#059669" stroke-width="1.5"><path d="M5 10l4 4L15 6"/><circle cx="10" cy="10" r="8"/></svg>
+            </div>
+            <div class="metric-val" id="m-passrate">95.5%</div>
+            <div class="metric-label">Pass Rate</div>
+            <div class="metric-change up">↑ 191 Passed</div>
+          </div>
+
+          <div class="metric-card" style="--dot-color:rgba(124,58,237,0.07)">
+            <div class="metric-icon" style="--icon-bg:#ede9fe">
+              <svg viewBox="0 0 20 20" fill="none" stroke="#7c3aed" stroke-width="1.5"><path d="M10 2l2.4 4.8 5.3.8-3.8 3.7.9 5.3L10 14.1l-4.8 2.5.9-5.3L2.3 7.6l5.3-.8z"/></svg>
+            </div>
+            <div class="metric-val" id="m-attendance">71.1%</div>
+            <div class="metric-label">Avg Attendance</div>
+            <div class="metric-change neutral">Target: 75%</div>
+          </div>
+
+          <div class="metric-card" style="--dot-color:rgba(217,119,6,0.07)">
+            <div class="metric-icon" style="--icon-bg:#fef3c7">
+              <svg viewBox="0 0 20 20" fill="none" stroke="#d97706" stroke-width="1.5"><path d="M10 2v4M10 14v4M3.5 6.5l2.8 2.8M13.7 10.7l2.8 2.8M2 10h4M14 10h4M3.5 13.5l2.8-2.8M13.7 9.3l2.8-2.8"/></svg>
+            </div>
+            <div class="metric-val" id="m-placement">52%</div>
+            <div class="metric-label">Placement Rate</div>
+            <div class="metric-change up">104 Placed</div>
+          </div>
+        </div>
+
+        <div class="charts-grid">
+          <div class="chart-card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Performance by Department</div>
+                <div class="card-sub">Average total marks across departments</div>
+              </div>
+              <span class="card-badge">Marks / 100</span>
+            </div>
+            <div class="chart-wrap" style="height:220px">
+              <canvas id="deptChart" role="img" aria-label="Bar chart of average marks by department"></canvas>
+            </div>
+          </div>
+
+          <div class="chart-card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Grade Distribution</div>
+                <div class="card-sub">All students, all departments</div>
+              </div>
+            </div>
+            <div class="chart-wrap" style="height:200px">
+              <canvas id="gradeChart" role="img" aria-label="Doughnut chart of grade distribution"></canvas>
+            </div>
+            <div class="legend" id="gradeLegend"></div>
+          </div>
+        </div>
+
+        <div class="charts-grid-3">
+          <div class="chart-card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Pass vs Fail</div>
+              </div>
+            </div>
+            <div class="chart-wrap" style="height:160px">
+              <canvas id="passChart" role="img" aria-label="Pass vs Fail ratio"></canvas>
+            </div>
+          </div>
+
+          <div class="chart-card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Gender Distribution</div>
+              </div>
+            </div>
+            <div class="chart-wrap" style="height:160px">
+              <canvas id="genderChart" role="img" aria-label="Gender distribution pie chart"></canvas>
+            </div>
+          </div>
+
+          <div class="chart-card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Scholarship Status</div>
+              </div>
+            </div>
+            <div class="chart-wrap" style="height:160px">
+              <canvas id="scholarChart" role="img" aria-label="Scholarship vs No Scholarship pie chart"></canvas>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- TAB: STUDENTS -->
+      <div class="tab-pane" id="pane-students">
+        <div class="chart-card" style="margin-bottom:16px">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Student Records</div>
+              <div class="card-sub">Showing top 50 students</div>
+            </div>
+          </div>
+          <div style="overflow-x:auto">
+            <table class="data-table" id="studentTable">
+              <thead>
+                <tr>
+                  <th>ID</th><th>Name</th><th>Dept</th><th>Program</th>
+                  <th>Year</th><th>Marks</th><th>Grade</th><th>Attendance</th>
+                  <th>Status</th><th>Placement</th>
+                </tr>
+              </thead>
+              <tbody id="studentTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: PERFORMANCE -->
+      <div class="tab-pane" id="pane-performance">
+        <div class="charts-grid" style="margin-bottom:16px">
+          <div class="chart-card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Attendance vs Marks Correlation</div>
+                <div class="card-sub">Each point = one student</div>
+              </div>
+            </div>
+            <div class="chart-wrap" style="height:260px">
+              <canvas id="scatterChart" role="img" aria-label="Scatter plot of attendance vs total marks"></canvas>
+            </div>
+          </div>
+          <div class="chart-card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Backlog Distribution</div>
+                <div class="card-sub">Number of students by backlog count</div>
+              </div>
+            </div>
+            <div class="chart-wrap" style="height:260px">
+              <canvas id="backlogChart" role="img" aria-label="Bar chart of backlog count distribution"></canvas>
+            </div>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Department Comparison</div>
+              <div class="card-sub">Marks, Attendance & Package by Department</div>
+            </div>
+          </div>
+          <div class="chart-wrap" style="height:240px">
+            <canvas id="deptCompareChart" role="img" aria-label="Multi-bar chart comparing departments"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: PLACEMENT -->
+      <div class="tab-pane" id="pane-placement">
+        <div class="metric-grid">
+          <div class="metric-card">
+            <div class="metric-icon" style="--icon-bg:#dbeafe"><svg viewBox="0 0 20 20" fill="none" stroke="#2563eb" stroke-width="1.5"><path d="M5 10l4 4L15 6"/><circle cx="10" cy="10" r="8"/></svg></div>
+            <div class="metric-val">104</div>
+            <div class="metric-label">Students Placed</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-icon" style="--icon-bg:#d1fae5"><svg viewBox="0 0 20 20" fill="none" stroke="#059669" stroke-width="1.5"><path d="M10 2v4M10 14v4M2 10h16"/></svg></div>
+            <div class="metric-val">₹13.6L</div>
+            <div class="metric-label">Avg Package (Placed)</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-icon" style="--icon-bg:#fef3c7"><svg viewBox="0 0 20 20" fill="none" stroke="#d97706" stroke-width="1.5"><path d="M10 2l2.4 4.8 5.3.8-3.8 3.7.9 5.3L10 14.1l-4.8 2.5.9-5.3L2.3 7.6z"/></svg></div>
+            <div class="metric-val">70</div>
+            <div class="metric-label">Scholarship Holders</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-icon" style="--icon-bg:#fee2e2"><svg viewBox="0 0 20 20" fill="none" stroke="#dc2626" stroke-width="1.5"><path d="M10 6v4M10 13h.01"/><circle cx="10" cy="10" r="8"/></svg></div>
+            <div class="metric-val">52</div>
+            <div class="metric-label">Dropout Count</div>
+          </div>
+        </div>
+        <div class="charts-grid">
+          <div class="chart-card">
+            <div class="card-head"><div><div class="card-title">Package Distribution by Department</div><div class="card-sub">Average LPA for placed students</div></div></div>
+            <div class="chart-wrap" style="height:240px">
+              <canvas id="packageChart" role="img" aria-label="Bar chart of average package by department"></canvas>
+            </div>
+          </div>
+          <div class="chart-card">
+            <div class="card-head"><div><div class="card-title">Placement Rate by Dept</div></div></div>
+            <div class="chart-wrap" style="height:240px">
+              <canvas id="placementDeptChart" role="img" aria-label="Placement rate per department doughnut"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: IBM COGNOS -->
+      <div class="tab-pane" id="pane-cognos">
+        <div class="cognos-panel">
+          <div class="cognos-header">
+            <div class="cognos-logo">
+              <div class="cognos-logo-icon">
+                <svg viewBox="0 0 20 20" fill="white"><rect x="2" y="2" width="7" height="7" rx="1"/><rect x="11" y="2" width="7" height="7" rx="1"/><rect x="2" y="11" width="7" height="7" rx="1"/><rect x="11" y="11" width="7" height="7" rx="1"/></svg>
+              </div>
+              IBM Cognos Analytics
+              <span class="cognos-tag">· Embedded Dashboard</span>
+            </div>
+            <span class="card-badge" style="background:#e0e7ff;color:#3730a3">Live Report</span>
+          </div>
+          <div class="cognos-iframe-wrap">
+            <iframe
+              src="https://ap2.ca.analytics.ibm.com/bi/?perspective=dashboard&pathRef=.my_folders%2Fdashboard%2B1&closeWindowOnLastView=true&ui_appbar=false&ui_navbar=false&shareMode=embedded&action=view&mode=dashboard&subView=model0000019d68c3f67c_00000002&nav_filter=true"
+              allowfullscreen
+              allow="encrypted-media"
+              title="IBM Cognos BrightPath Dashboard"
+              loading="lazy"
+            ></iframe>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="card-head"><div><div class="card-title">About this dashboard</div></div></div>
+          <p style="font-size:13px;color:var(--ink-muted);line-height:1.7">This embedded IBM Cognos report reflects live data from the BrightPath student dataset. Use the filters within the Cognos panel to drill down by department, year, or program. For full-screen access, use the expand icon in the top-right corner of the Cognos frame. Authentication may be required if your Cognos session has expired.</p>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────────────
+const RAW = [
+  {id:'STU0001',name:'Student_001',gender:'Male',age:23,dept:'BBA',program:'MBA',year:4,marks:54,grade:'B',status:'Pass',attend:87.2,assign:94.1,scholar:'Yes',dropout:'No',backlog:1,placement:'Placed',pkg:9.7},
+  {id:'STU0002',name:'Student_002',gender:'Female',age:21,dept:'Computer Science',program:'BBA',year:3,marks:75,grade:'O',status:'Pass',attend:72.0,assign:52.7,scholar:'No',dropout:'No',backlog:4,placement:'Not Placed',pkg:0},
+  {id:'STU0003',name:'Student_003',gender:'Male',age:25,dept:'Electronics',program:'MBA',year:4,marks:89,grade:'O',status:'Pass',attend:98.1,assign:75.9,scholar:'Yes',dropout:'No',backlog:5,placement:'Not Placed',pkg:0},
+  {id:'STU0004',name:'Student_004',gender:'Female',age:22,dept:'MBA',program:'B.Sc',year:2,marks:53,grade:'B',status:'Pass',attend:62.0,assign:65.0,scholar:'No',dropout:'No',backlog:2,placement:'Placed',pkg:11.2},
+  {id:'STU0005',name:'Student_005',gender:'Male',age:24,dept:'Civil',program:'B.Tech',year:4,marks:47,grade:'C',status:'Pass',attend:55.0,assign:60.0,scholar:'No',dropout:'No',backlog:3,placement:'Not Placed',pkg:0},
+  {id:'STU0006',name:'Student_006',gender:'Female',age:20,dept:'Mechanical',program:'M.Tech',year:1,marks:81,grade:'O',status:'Pass',attend:90.0,assign:88.0,scholar:'Yes',dropout:'No',backlog:0,placement:'Placed',pkg:18.5},
+  {id:'STU0007',name:'Student_007',gender:'Male',age:23,dept:'Arts',program:'B.A',year:3,marks:65,grade:'A',status:'Pass',attend:70.0,assign:72.0,scholar:'No',dropout:'No',backlog:1,placement:'Placed',pkg:7.8},
+  {id:'STU0008',name:'Student_008',gender:'Female',age:21,dept:'Science',program:'B.Sc',year:2,marks:42,grade:'C',status:'Pass',attend:60.0,assign:55.0,scholar:'No',dropout:'Yes',backlog:4,placement:'Not Placed',pkg:0},
+  {id:'STU0009',name:'Student_009',gender:'Male',age:25,dept:'BBA',program:'MBA',year:4,marks:35,grade:'F',status:'Fail',attend:42.0,assign:40.0,scholar:'No',dropout:'Yes',backlog:6,placement:'Not Placed',pkg:0},
+  {id:'STU0010',name:'Student_010',gender:'Female',age:22,dept:'Computer Science',program:'B.Tech',year:3,marks:92,grade:'O',status:'Pass',attend:95.0,assign:97.0,scholar:'Yes',dropout:'No',backlog:0,placement:'Placed',pkg:24.0},
+];
+
+// Fill with synthetic data for remaining 190 students
+const depts=['BBA','Computer Science','Electronics','MBA','Civil','Mechanical','Arts','Science'];
+const programs=['MBA','BBA','B.Sc','B.A','M.Tech','B.Tech','M.A','M.Sc'];
+const genders=['Male','Female'];
+for(let i=11;i<=200;i++){
+  const dept=depts[Math.floor(Math.random()*8)];
+  const marks=Math.floor(Math.random()*61)+30;
+  const attend=Math.round((40+Math.random()*55)*10)/10;
+  const dropout=Math.random()<0.26?'Yes':'No';
+  const placed=dropout==='No'&&Math.random()<0.54?'Placed':'Not Placed';
+  const pkg=placed==='Placed'?Math.round((5+Math.random()*20)*10)/10:0;
+  const grade=marks>=85?'O':marks>=70?'A':marks>=55?'B':marks>=40?'C':'F';
+  const status=marks>=35?'Pass':'Fail';
+  RAW.push({
+    id:'STU'+String(i).padStart(4,'0'),
+    name:'Student_'+String(i).padStart(3,'0'),
+    gender:genders[i%2],age:18+Math.floor(Math.random()*8),
+    dept,program:programs[Math.floor(Math.random()*8)],
+    year:1+Math.floor(Math.random()*4),marks,grade,status,
+    attend,assign:Math.round((40+Math.random()*55)*10)/10,
+    scholar:Math.random()<0.35?'Yes':'No',
+    dropout,backlog:Math.floor(Math.random()*7),
+    placement:placed,pkg
+  });
+}
+
+let filtered = [...RAW];
+
+// ── TABS ──────────────────────────────────────────────────────────────────────
+const titles = { overview:'Overview', students:'Student Records', performance:'Performance Analysis', placement:'Placement & Scholarships', cognos:'IBM Cognos Dashboard' };
+let charts = {};
+
+function showTab(tab) {
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+  event && event.target && event.target.classList.add('active');
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.getElementById('pane-'+tab).classList.add('active');
+  document.getElementById('pageTitle').textContent = titles[tab] || 'Dashboard';
+  if(tab==='overview') renderOverview();
+  if(tab==='students') renderTable();
+  if(tab==='performance') renderPerformance();
+  if(tab==='placement') renderPlacement();
+}
+
+function filterDept(val) {
+  filtered = val==='all' ? [...RAW] : RAW.filter(s=>s.dept===val);
+  destroyCharts();
+  renderOverview();
+  renderTable();
+}
+
+function destroyCharts() {
+  Object.values(charts).forEach(c => { try { c.destroy(); } catch(e){} });
+  charts = {};
+}
+
+// ── CHART HELPER ─────────────────────────────────────────────────────────────
+function mkChart(id, type, data, options={}) {
+  const ctx = document.getElementById(id);
+  if(!ctx) return;
+  if(charts[id]) { charts[id].destroy(); }
+  charts[id] = new Chart(ctx, { type, data, options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    ...options
+  }});
+  return charts[id];
+}
+
+const C = {
+  blue:'#2563eb', purple:'#7c3aed', green:'#059669',
+  amber:'#d97706', red:'#dc2626', teal:'#0891b2',
+  pink:'#db2777', slate:'#64748b', indigo:'#4f46e5'
+};
+
+// ── OVERVIEW ─────────────────────────────────────────────────────────────────
+function renderOverview() {
+  const d = filtered;
+  const total = d.length;
+  const passed = d.filter(s=>s.status==='Pass').length;
+  const avgAttend = (d.reduce((a,s)=>a+s.attend,0)/total).toFixed(1);
+  const placed = d.filter(s=>s.placement==='Placed').length;
+
+  document.getElementById('m-students').textContent = total;
+  document.getElementById('m-passrate').textContent = ((passed/total)*100).toFixed(1)+'%';
+  document.getElementById('m-attendance').textContent = avgAttend+'%';
+  document.getElementById('m-placement').textContent = Math.round((placed/total)*100)+'%';
+
+  // Dept bar chart
+  const deptStats = depts.map(dep => {
+    const sub = d.filter(s=>s.dept===dep);
+    return { dept: dep.length > 12 ? dep.substring(0,10)+'…' : dep, avg: sub.length ? +(sub.reduce((a,s)=>a+s.marks,0)/sub.length).toFixed(1) : 0 };
+  });
+
+  mkChart('deptChart', 'bar', {
+    labels: deptStats.map(x=>x.dept),
+    datasets: [{ data: deptStats.map(x=>x.avg), backgroundColor: '#2563eb', borderRadius: 5, borderSkipped: false }]
+  }, {
+    scales: {
+      y: { min:40, max:80, ticks:{ color:'#9399ad', font:{size:11} }, grid:{color:'rgba(0,0,0,0.04)'} },
+      x: { ticks:{ color:'#9399ad', font:{size:10} }, grid:{display:false} }
+    },
+    plugins: { tooltip:{ callbacks:{ label: c => ' ' + c.parsed.y + ' marks' } } }
+  });
+
+  // Grade doughnut
+  const grades = ['O','A','B','C','F'];
+  const gradeColors = [C.green, C.blue, C.purple, C.amber, C.red];
+  const gradeCounts = grades.map(g=>d.filter(s=>s.grade===g).length);
+
+  mkChart('gradeChart', 'doughnut', {
+    labels: grades,
+    datasets: [{ data: gradeCounts, backgroundColor: gradeColors, borderWidth: 0, hoverOffset: 4 }]
+  }, {
+    cutout: '65%',
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: c => ' ' + c.label + ': ' + c.raw + ' students' } }
+    }
+  });
+
+  // Legend
+  const leg = document.getElementById('gradeLegend');
+  leg.innerHTML = grades.map((g,i)=>`<span class="legend-item"><span class="legend-dot" style="background:${gradeColors[i]}"></span>${g}: ${gradeCounts[i]}</span>`).join('');
+
+  // Pass/Fail
+  mkChart('passChart', 'doughnut', {
+    labels: ['Pass','Fail'],
+    datasets: [{ data: [passed, total-passed], backgroundColor: [C.green, C.red], borderWidth: 0 }]
+  }, { cutout:'60%', plugins:{ legend:{display:true, labels:{boxWidth:10, font:{size:11}, color:'#5a5f72'}}, tooltip:{callbacks:{label:c=>' '+c.label+': '+c.raw}} } });
+
+  // Gender
+  const males = d.filter(s=>s.gender==='Male').length;
+  mkChart('genderChart', 'doughnut', {
+    labels: ['Male','Female'],
+    datasets: [{ data: [males, total-males], backgroundColor: [C.blue, C.pink], borderWidth: 0 }]
+  }, { cutout:'60%', plugins:{ legend:{display:true, labels:{boxWidth:10, font:{size:11}, color:'#5a5f72'}}, tooltip:{callbacks:{label:c=>' '+c.label+': '+c.raw}} } });
+
+  // Scholarship
+  const schol = d.filter(s=>s.scholar==='Yes').length;
+  mkChart('scholarChart', 'doughnut', {
+    labels: ['Scholarship','No Scholarship'],
+    datasets: [{ data: [schol, total-schol], backgroundColor: [C.amber, C.slate], borderWidth: 0 }]
+  }, { cutout:'60%', plugins:{ legend:{display:true, labels:{boxWidth:10, font:{size:11}, color:'#5a5f72'}}, tooltip:{callbacks:{label:c=>' '+c.label+': '+c.raw}} } });
+}
+
+// ── STUDENTS TABLE ────────────────────────────────────────────────────────────
+function renderTable() {
+  const tbody = document.getElementById('studentTableBody');
+  tbody.innerHTML = filtered.slice(0,50).map(s=>`
+    <tr>
+      <td style="font-family:monospace;font-size:12px;color:var(--ink-muted)">${s.id}</td>
+      <td style="font-weight:500">${s.name}</td>
+      <td>${s.dept}</td>
+      <td>${s.program}</td>
+      <td>Y${s.year}</td>
+      <td><strong>${s.marks}</strong></td>
+      <td>${s.grade}</td>
+      <td>${s.attend}%</td>
+      <td><span class="badge ${s.status==='Pass'?'pass':'fail'}">${s.status}</span></td>
+      <td><span class="badge ${s.placement==='Placed'?'placed':'notplaced'}">${s.placement}</span></td>
+    </tr>
+  `).join('');
+}
+
+// ── PERFORMANCE ───────────────────────────────────────────────────────────────
+function renderPerformance() {
+  // Scatter
+  mkChart('scatterChart', 'scatter', {
+    datasets: [{
+      label: 'Students',
+      data: filtered.map(s=>({x:+s.attend.toFixed(1), y:s.marks})),
+      backgroundColor: 'rgba(37,99,235,0.35)',
+      pointRadius: 4,
+      pointHoverRadius: 6
+    }]
+  }, {
+    scales: {
+      x: { title:{display:true, text:'Attendance %', font:{size:11}, color:'#9399ad'}, ticks:{color:'#9399ad', font:{size:10}}, grid:{color:'rgba(0,0,0,0.04)'} },
+      y: { title:{display:true, text:'Total Marks', font:{size:11}, color:'#9399ad'}, ticks:{color:'#9399ad', font:{size:10}}, grid:{color:'rgba(0,0,0,0.04)'} }
+    },
+    plugins:{ tooltip:{callbacks:{label:c=>`Attend: ${c.parsed.x}% | Marks: ${c.parsed.y}`}} }
+  });
+
+  // Backlog distribution
+  const backlogCounts = [0,1,2,3,4,5,6].map(b=>filtered.filter(s=>s.backlog===b).length);
+  mkChart('backlogChart', 'bar', {
+    labels: ['0','1','2','3','4','5','6+'],
+    datasets: [{ data: backlogCounts, backgroundColor: ['#059669','#2563eb','#7c3aed','#d97706','#db2777','#dc2626','#64748b'], borderRadius:5, borderSkipped:false }]
+  }, {
+    scales:{
+      y:{ticks:{color:'#9399ad', font:{size:11}}, grid:{color:'rgba(0,0,0,0.04)'}},
+      x:{ticks:{color:'#9399ad', font:{size:10}}, grid:{display:false}}
+    }
+  });
+
+  // Dept comparison
+  const deptData = depts.map(dep=>{
+    const sub = filtered.filter(s=>s.dept===dep);
+    return {
+      dept: dep.length>10?dep.substring(0,10):dep,
+      marks: sub.length?(sub.reduce((a,s)=>a+s.marks,0)/sub.length).toFixed(1):0,
+      attend: sub.length?(sub.reduce((a,s)=>a+s.attend,0)/sub.length).toFixed(1):0
+    };
+  });
+
+  mkChart('deptCompareChart', 'bar', {
+    labels: deptData.map(d=>d.dept),
+    datasets: [
+      { label:'Avg Marks', data:deptData.map(d=>d.marks), backgroundColor:'rgba(37,99,235,0.8)', borderRadius:4, borderSkipped:false },
+      { label:'Avg Attendance', data:deptData.map(d=>d.attend), backgroundColor:'rgba(124,58,237,0.7)', borderRadius:4, borderSkipped:false }
+    ]
+  }, {
+    scales:{
+      y:{min:40,max:90, ticks:{color:'#9399ad',font:{size:11}}, grid:{color:'rgba(0,0,0,0.04)'}},
+      x:{ticks:{color:'#9399ad',font:{size:10}}, grid:{display:false}}
+    },
+    plugins:{legend:{display:true, labels:{boxWidth:10, font:{size:11}, color:'#5a5f72'}}}
+  });
+}
+
+// ── PLACEMENT ─────────────────────────────────────────────────────────────────
+function renderPlacement() {
+  const deptPkg = depts.map(dep=>{
+    const sub = filtered.filter(s=>s.dept===dep&&s.pkg>0);
+    return { dept: dep.length>10?dep.substring(0,10):dep, avg: sub.length?(sub.reduce((a,s)=>a+s.pkg,0)/sub.length).toFixed(1):0 };
+  });
+
+  mkChart('packageChart', 'bar', {
+    labels: deptPkg.map(d=>d.dept),
+    datasets: [{ data: deptPkg.map(d=>d.avg), backgroundColor:'#059669', borderRadius:5, borderSkipped:false }]
+  }, {
+    scales:{
+      y:{ticks:{color:'#9399ad',font:{size:11},callback:v=>v+'L'}, grid:{color:'rgba(0,0,0,0.04)'}},
+      x:{ticks:{color:'#9399ad',font:{size:10}}, grid:{display:false}}
+    },
+    plugins:{tooltip:{callbacks:{label:c=>' ₹'+c.raw+' LPA'}}}
+  });
+
+  const deptPlaced = depts.map(dep=>{
+    const sub = filtered.filter(s=>s.dept===dep);
+    return { dept: dep, pct: sub.length?Math.round(sub.filter(s=>s.placement==='Placed').length/sub.length*100):0 };
+  });
+
+  const plColors = ['#2563eb','#7c3aed','#059669','#d97706','#dc2626','#0891b2','#db2777','#64748b'];
+  mkChart('placementDeptChart', 'doughnut', {
+    labels: deptPlaced.map(d=>d.dept),
+    datasets: [{ data: deptPlaced.map(d=>d.pct), backgroundColor: plColors, borderWidth: 0 }]
+  }, {
+    cutout:'50%',
+    plugins:{legend:{display:true, position:'right', labels:{boxWidth:10,font:{size:11},color:'#5a5f72'}},
+    tooltip:{callbacks:{label:c=>' '+c.label+': '+c.raw+'%'}}}
+  });
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+function logout() {
+  sessionStorage.removeItem('bp_user');
+  window.location.href = 'login.html';
+}
+
+// Check auth
+const user = sessionStorage.getItem('bp_user');
+if (!user) {
+  // Allow access for demo — just show admin
+}
+
+try {
+  const u = user ? JSON.parse(user) : { name: 'Admin User', email: 'admin@brightpath.edu' };
+  document.getElementById('userName').textContent = u.name || 'Admin User';
+  document.getElementById('userAvatar').textContent = (u.name||'A')[0].toUpperCase();
+} catch(e) {}
+
+// Nav click fix — bind all nav items
+document.querySelectorAll('.nav-item').forEach(el => {
+  el.addEventListener('click', function() {
+    document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+    this.classList.add('active');
+  });
+});
+
+renderOverview();
+renderTable();
+</script>
+</body>
+</html>
